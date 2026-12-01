@@ -44,10 +44,10 @@ public class ReporteController {
             col1Alias = "CATEGORIA";
             col2Alias = "TOTAL";
             sql = """
-                    SELECT UPPER(TRIM(NVL(CATEGORIA, 'SIN CATEGORIA'))) AS CATEGORIA,
+                    SELECT UPPER(TRIM(NVL(TIPO, 'SIN TIPO'))) AS TIPO,
                            COUNT(*) AS TOTAL
                     FROM RECURSOS
-                    GROUP BY UPPER(TRIM(NVL(CATEGORIA, 'SIN CATEGORIA')))
+                    GROUP BY UPPER(TRIM(NVL(TIPO, 'SIN TIPO')))
                     ORDER BY TOTAL DESC
                     """;
         } else {
