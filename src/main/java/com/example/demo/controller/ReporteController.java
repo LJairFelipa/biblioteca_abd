@@ -38,10 +38,10 @@ public class ReporteController {
         String col1Alias;
         String col2Alias;
 
-        if ("basico-02".equals(codigo)) {
-            titulo = "Basico 02 - Cantidad de Recursos por Categoria";
-            columnas = List.of("Categoria", "Total Recursos");
-            col1Alias = "CATEGORIA";
+       if ("basico-02".equals(codigo)) {
+            titulo = "Basico 02 - Cantidad de Recursos por Tipo";
+            columnas = List.of("Tipo", "Total Recursos");
+            col1Alias = "TIPO";
             col2Alias = "TOTAL";
             sql = """
                     SELECT UPPER(TRIM(NVL(TIPO, 'SIN TIPO'))) AS TIPO,
@@ -50,7 +50,20 @@ public class ReporteController {
                     GROUP BY UPPER(TRIM(NVL(TIPO, 'SIN TIPO')))
                     ORDER BY TOTAL DESC
                     """;
-        } else {
+        
+        } else if ("basico-03".equals(codigo)) {
+            titulo = "Basico 03 - Prestamos Registrados por Mes";
+            columnas = List.of("Periodo (YYYY-MM)", "Total Prestamos");
+            col1Alias = "PERIODO";
+            col2Alias = "TOTAL";
+            sql = """
+                    SELECT NVL(TO_CHAR(FECHA_PRESTAMO, 'YYYY-MM'), 'SIN FECHA') AS PERIODO,
+                           COUNT(*) AS TOTAL
+                    FROM PRESTAMOS
+                    GROUP BY NVL(TO_CHAR(FECHA_PRESTAMO, 'YYYY-MM'), 'SIN FECHA')
+                    ORDER BY PERIODO DESC
+                    """;
+        }else {
             codigo = "basico-01";
             titulo = "Basico 01 - Cantidad de Recursos por Estado";
             columnas = List.of("Estado", "Total Recursos");
