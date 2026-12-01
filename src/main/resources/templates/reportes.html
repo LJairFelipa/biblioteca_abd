@@ -31,17 +31,17 @@
     </style>
 </head>
 <body>
-    <h2>Módulo de Reportes - Vista Previa PDF</h2>
+    <h2>Reporte Básico 01 - Recursos por Estado</h2>
 
     <div class="barra-acciones">
-        <a class="btn-descargar" th:href="@{/reportes/prueba/pdf(download=true)}">
+        <a class="btn-descargar" th:href="@{/reportes/pdf(codigo='basico-01', download=true)}">
             Descargar PDF
         </a>
         <a th:href="@{/}">Volver al inicio</a>
     </div>
 
     <embed class="visor-pdf"
-           th:src="@{/reportes/prueba/pdf}"
+           th:src="@{/reportes/pdf(codigo='basico-01', download=false)}"
            type="application/pdf" />
 </body>
 </html>
