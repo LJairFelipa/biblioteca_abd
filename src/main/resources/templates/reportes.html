@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>Módulo de Reportes</title>
+    <title>Modulo de Reportes</title>
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -13,15 +13,18 @@
             display: flex;
             gap: 12px;
             align-items: center;
+            flex-wrap: wrap;
+        }
+        select, .btn-descargar {
+            padding: 8px 12px;
+            font-size: 14px;
         }
         .btn-descargar {
             display: inline-block;
-            padding: 8px 14px;
             background-color: #1f4e78;
             color: #ffffff;
             text-decoration: none;
             border-radius: 4px;
-            font-size: 14px;
         }
         .visor-pdf {
             width: 100%;
@@ -31,17 +34,31 @@
     </style>
 </head>
 <body>
-    <h2>Reporte Básico 01 - Recursos por Estado</h2>
+    <h2>Modulo de Reportes PDF</h2>
 
     <div class="barra-acciones">
-        <a class="btn-descargar" th:href="@{/reportes/pdf(codigo='basico-01', download=true)}">
+        <label for="selectorReporte"><strong>Reporte:</strong></label>
+        <select id="selectorReporte" onchange="cambiarReporte()">
+            <option value="basico-01" selected>Basico 01 - Recursos por Estado</option>
+            <option value="basico-02">Basico 02 - Recursos por Categoria</option>
+        </select>
+
+        <a id="btnDescargar" class="btn-descargar" href="/reportes/pdf?codigo=basico-01&download=true">
             Descargar PDF
         </a>
         <a th:href="@{/}">Volver al inicio</a>
     </div>
 
-    <embed class="visor-pdf"
-           th:src="@{/reportes/pdf(codigo='basico-01', download=false)}"
+    <embed id="visorPdf" class="visor-pdf"
+           src="/reportes/pdf?codigo=basico-01&download=false"
            type="application/pdf" />
+
+    <script>
+        function cambiarReporte() {
+            const codigo = document.getElementById("selectorReporte").value;
+            document.getElementById("visorPdf").src = `/reportes/pdf?codigo=${codigo}&download=false`;
+            document.getElementById("btnDescargar").href = `/reportes/pdf?codigo=${codigo}&download=true`;
+        }
+    </script>
 </body>
 </html>
