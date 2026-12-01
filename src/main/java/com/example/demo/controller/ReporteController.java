@@ -38,7 +38,19 @@ public class ReporteController {
         String col1Alias;
         String col2Alias;
 
-       if ("basico-02".equals(codigo)) {
+       if ("basico-04".equals(codigo)) {
+            titulo = "Basico 04 - Cantidad de Prestamos por Estado";
+            columnas = List.of("Estado Prestamo", "Total Prestamos");
+            col1Alias = "ESTADO";
+            col2Alias = "TOTAL";
+            sql = """
+                    SELECT UPPER(TRIM(NVL(ESTADO, 'SIN ESTADO'))) AS ESTADO,
+                           COUNT(*) AS TOTAL
+                    FROM PRESTAMOS
+                    GROUP BY UPPER(TRIM(NVL(ESTADO, 'SIN ESTADO')))
+                    ORDER BY TOTAL DESC
+                    """;
+        }else if ("basico-02".equals(codigo)) {
             titulo = "Basico 02 - Cantidad de Recursos por Tipo";
             columnas = List.of("Tipo", "Total Recursos");
             col1Alias = "TIPO";
