@@ -39,7 +39,224 @@ public class ReporteController {
         String col2Alias;
 
        
-        if ("complejo-03".equals(codigo)) {
+       if ("control-01".equals(codigo)) {
+            titulo = "Control 01 - Prestamos Activos vs Estado del Recurso";
+            columnas = List.of("Prestamo / Usuario", "Recurso / Est. Rec.", "Observacion Control");
+            sql = """
+                    SELECT '#' || P.ID_PRESTAMO || ' - ' || NVL(U.NOMBRE, 'SIN USUARIO') AS PR_USR,
+                           NVL(R.TITULO, 'SIN RECURSO')
+                           || ' [' || UPPER(TRIM(NVL(R.ESTADO, 'SIN ESTADO'))) || ']' AS REC_EST,
+                           CASE
+                               WHEN UPPER(TRIM(NVL(R.ESTADO, ''))) IN ('DISPONIBLE', 'LIBRE')
+                                   THEN 'INCONSISTENCIA: PRESTAMO ABIERTO CON RECURSO DISPONIBLE'
+                               ELSE 'OK: RECURSO NO DISPONIBLE POR PRESTAMO'
+                           END AS OBSERVACION
+                    FROM PRESTAMOS P
+                    LEFT JOIN USUARIOS U ON P.ID_USUARIO = U.ID_USUARIO
+                    LEFT JOIN RECURSOS R ON P.ID_RECURSO = R.ID_RECURSO
+                    WHERE P.FECHA_DEVOLUCION_REAL IS NULL
+                       OR UPPER(TRIM(NVL(P.ESTADO, ''))) IN ('ACTIVO', 'PENDIENTE', 'VENCIDO', 'EN CURSO')
+                    ORDER BY P.ID_PRESTAMO DESC
+                    """;
+
+            var rows = jdbcTemplate.queryForList(sql);
+            List<List<String>> filas = rows.stream()
+                    .map(r -> List.of(
+                            String.valueOf(r.get("PR_USR")),
+                            String.valueOf(r.get("REC_EST")),
+                            String.valueOf(r.get("OBSERVACION"))
+                    ))
+                    .toList();
+
+            byte[] pdfBytes = reportePdfService.generarPdfTabla(titulo, columnas, filas);
+            String disposicion = download
+                    ? "attachment; filename=\"" + codigo + ".pdf\""
+                    : "inline; filename=\"" + codigo + ".pdf\"";
+
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_PDF_VALUE)
+                    .header(HttpHeaders.CONTENT_DISPOSITION, disposicion)
+                    .body(pdfBytes);
+        }
+
+       else if ("control-02".equals(codigo)) {
+            titulo = "Control 02 - Prestamos con Fechas Inconsistentes";
+            columnas = List.of("ID Prestamo", "Fechas (Lim / Real)", "Tipo Inconsistencia");
+            sql = """
+                    SELECT '#' || P.ID_PRESTAMO AS ID_PR,
+                           'Lim: ' || NVL(TO_CHAR(P.FECHA_DEVOLUCION_LIMITE, 'YYYY-MM-DD'), 'NULL')
+                           || ' | Real: ' || NVL(TO_CHAR(P.FECHA_DEVOLUCION_REAL, 'YYYY-MM-DD'), 'NULL') AS FECHAS_INFO,
+                           CASE
+                               WHEN P.FECHA_PRESTAMO IS NOT NULL
+                                    AND P.FECHA_DEVOLUCION_LIMITE IS NOT NULL
+                                    AND P.FECHA_DEVOLUCION_LIMITE < P.FECHA_PRESTAMO
+                                   THEN 'LIMITE ANTERIOR AL PRESTAMO'
+                               WHEN P.FECHA_PRESTAMO IS NOT NULL
+                                    AND P.FECHA_DEVOLUCION_REAL IS NOT NULL
+                                    AND P.FECHA_DEVOLUCION_REAL < P.FECHA_PRESTAMO
+                                   THEN 'DEVOLUCION REAL ANTERIOR AL PRESTAMO'
+                               WHEN P.FECHA_DEVOLUCION_REAL IS NOT NULL
+                                    AND UPPER(TRIM(NVL(P.ESTADO, ''))) IN ('ACTIVO', 'PENDIENTE', 'EN CURSO')
+                                   THEN 'TIENE FECHA REAL PERO ESTADO ABIERTO'
+                               ELSE 'REVISAR FECHAS'
+                           END AS INCONSISTENCIA
+                    FROM PRESTAMOS P
+                    WHERE (P.FECHA_PRESTAMO IS NOT NULL AND P.FECHA_DEVOLUCION_LIMITE IS NOT NULL AND P.FECHA_DEVOLUCION_LIMITE < P.FECHA_PRESTAMO)
+                       OR (P.FECHA_PRESTAMO IS NOT NULL AND P.FECHA_DEVOLUCION_REAL IS NOT NULL AND P.FECHA_DEVOLUCION_REAL < P.FECHA_PRESTAMO)
+                       OR (P.FECHA_DEVOLUCION_REAL IS NOT NULL AND UPPER(TRIM(NVL(P.ESTADO, ''))) IN ('ACTIVO', 'PENDIENTE', 'EN CURSO'))
+                    ORDER BY P.ID_PRESTAMO DESC
+                    """;
+
+            var rows = jdbcTemplate.queryForList(sql);
+            List<List<String>> filas = rows.stream()
+                    .map(r -> List.of(
+                            String.valueOf(r.get("ID_PR")),
+                            String.valueOf(r.get("FECHAS_INFO")),
+                            String.valueOf(r.get("INCONSISTENCIA"))
+                    ))
+                    .toList();
+
+            byte[] pdfBytes = reportePdfService.generarPdfTabla(titulo, columnas, filas);
+            String disposicion = download
+                    ? "attachment; filename=\"" + codigo + ".pdf\""
+                    : "inline; filename=\"" + codigo + ".pdf\"";
+
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_PDF_VALUE)
+                    .header(HttpHeaders.CONTENT_DISPOSITION, disposicion)
+                    .body(pdfBytes);
+        }
+
+        else if ("control-03".equals(codigo)) {
+            titulo = "Control 03 - Prestamos Vinculados a Reserva con Datos Cruzados";
+            columnas = List.of("ID Prest. / Res.", "Usuario (P vs R)", "Recurso / Consistencia");
+            sql = """
+                    SELECT 'P#' || P.ID_PRESTAMO || ' / R#' || RV.ID_RESERVA AS IDS,
+                           'P:' || NVL(UP.NOMBRE, '?') || ' vs R:' || NVL(URV.NOMBRE, '?') AS USR_COMP,
+                           CASE
+                               WHEN P.ID_USUARIO <> RV.ID_USUARIO AND P.ID_RECURSO <> RV.ID_RECURSO
+                                   THEN 'DIFIERE USUARIO Y RECURSO'
+                               WHEN P.ID_USUARIO <> RV.ID_USUARIO
+                                   THEN 'DIFIERE USUARIO'
+                               WHEN P.ID_RECURSO <> RV.ID_RECURSO
+                                   THEN 'DIFIERE RECURSO'
+                               ELSE 'COINCIDENTE'
+                           END AS CONSISTENCIA
+                    FROM PRESTAMOS P
+                    INNER JOIN RESERVAS RV ON P.ID_RESERVA = RV.ID_RESERVA
+                    LEFT JOIN USUARIOS UP ON P.ID_USUARIO = UP.ID_USUARIO
+                    LEFT JOIN USUARIOS URV ON RV.ID_USUARIO = URV.ID_USUARIO
+                    WHERE P.ID_USUARIO <> RV.ID_USUARIO
+                       OR P.ID_RECURSO <> RV.ID_RECURSO
+                    ORDER BY P.ID_PRESTAMO DESC
+                    """;
+
+            var rows = jdbcTemplate.queryForList(sql);
+            List<List<String>> filas = rows.stream()
+                    .map(r -> List.of(
+                            String.valueOf(r.get("IDS")),
+                            String.valueOf(r.get("USR_COMP")),
+                            String.valueOf(r.get("CONSISTENCIA"))
+                    ))
+                    .toList();
+
+            byte[] pdfBytes = reportePdfService.generarPdfTabla(titulo, columnas, filas);
+            String disposicion = download
+                    ? "attachment; filename=\"" + codigo + ".pdf\""
+                    : "inline; filename=\"" + codigo + ".pdf\"";
+
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_PDF_VALUE)
+                    .header(HttpHeaders.CONTENT_DISPOSITION, disposicion)
+                    .body(pdfBytes);
+        }
+
+       else if ("control-04".equals(codigo)) {
+            titulo = "Control 04 - Usuarios sin Correo Valido o sin Rol Asignado";
+            columnas = List.of("Usuario", "Correo", "Control de Datos");
+            sql = """
+                    SELECT NVL(U.NOMBRE, 'SIN NOMBRE') AS USUARIO,
+                           NVL(U.CORREO, 'SIN CORREO') AS CORREO,
+                           CASE
+                               WHEN U.CORREO IS NULL OR TRIM(U.CORREO) = ''
+                                    OR INSTR(U.CORREO, '@') = 0
+                                    OR INSTR(U.CORREO, '.', INSTR(U.CORREO, '@')) = 0
+                                   THEN 'CORREO INVALIDO O FALTANTE'
+                               WHEN U.ROL IS NULL OR TRIM(U.ROL) = ''
+                                   THEN 'ROL FALTANTE'
+                               ELSE 'OK'
+                           END AS ESTADO_CONTROL
+                    FROM USUARIOS U
+                    WHERE U.CORREO IS NULL
+                       OR TRIM(U.CORREO) = ''
+                       OR INSTR(U.CORREO, '@') = 0
+                       OR INSTR(U.CORREO, '.', INSTR(U.CORREO, '@')) = 0
+                       OR U.ROL IS NULL
+                       OR TRIM(U.ROL) = ''
+                    ORDER BY U.ID_USUARIO ASC
+                    """;
+
+            var rows = jdbcTemplate.queryForList(sql);
+            List<List<String>> filas = rows.stream()
+                    .map(r -> List.of(
+                            String.valueOf(r.get("USUARIO")),
+                            String.valueOf(r.get("CORREO")),
+                            String.valueOf(r.get("ESTADO_CONTROL"))
+                    ))
+                    .toList();
+
+            byte[] pdfBytes = reportePdfService.generarPdfTabla(titulo, columnas, filas);
+            String disposicion = download
+                    ? "attachment; filename=\"" + codigo + ".pdf\""
+                    : "inline; filename=\"" + codigo + ".pdf\"";
+
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_PDF_VALUE)
+                    .header(HttpHeaders.CONTENT_DISPOSITION, disposicion)
+                    .body(pdfBytes);
+        }
+
+        else if ("control-05".equals(codigo)) {
+            titulo = "Control 05 - Recursos con Campos Incompletos o Estado Nulo";
+            columnas = List.of("Recurso / ID", "Tipo / Autor-Cat.", "Campo Observado");
+            sql = """
+                    SELECT NVL(R.TITULO, 'SIN TITULO') || ' (#' || R.ID_RECURSO || ')' AS REC_ID,
+                           NVL(R.TIPO, 'SIN TIPO') || ' / ' || NVL(R.AUTOR_CATEGORIA, 'SIN AUT/CAT') AS TIPO_AUT,
+                           CASE
+                               WHEN R.TITULO IS NULL OR TRIM(R.TITULO) = '' THEN 'FALTA TITULO'
+                               WHEN R.TIPO IS NULL OR TRIM(R.TIPO) = '' THEN 'FALTA TIPO'
+                               WHEN R.AUTOR_CATEGORIA IS NULL OR TRIM(R.AUTOR_CATEGORIA) = '' THEN 'FALTA AUTOR/CATEGORIA'
+                               WHEN R.ESTADO IS NULL OR TRIM(R.ESTADO) = '' THEN 'FALTA ESTADO'
+                               ELSE 'OK'
+                           END AS CAMPO_OBS
+                    FROM RECURSOS R
+                    WHERE R.TITULO IS NULL OR TRIM(R.TITULO) = ''
+                       OR R.TIPO IS NULL OR TRIM(R.TIPO) = ''
+                       OR R.AUTOR_CATEGORIA IS NULL OR TRIM(R.AUTOR_CATEGORIA) = ''
+                       OR R.ESTADO IS NULL OR TRIM(R.ESTADO) = ''
+                    ORDER BY R.ID_RECURSO ASC
+                    """;
+
+            var rows = jdbcTemplate.queryForList(sql);
+            List<List<String>> filas = rows.stream()
+                    .map(r -> List.of(
+                            String.valueOf(r.get("REC_ID")),
+                            String.valueOf(r.get("TIPO_AUT")),
+                            String.valueOf(r.get("CAMPO_OBS"))
+                    ))
+                    .toList();
+
+            byte[] pdfBytes = reportePdfService.generarPdfTabla(titulo, columnas, filas);
+            String disposicion = download
+                    ? "attachment; filename=\"" + codigo + ".pdf\""
+                    : "inline; filename=\"" + codigo + ".pdf\"";
+
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_PDF_VALUE)
+                    .header(HttpHeaders.CONTENT_DISPOSITION, disposicion)
+                    .body(pdfBytes);
+        }
+        else if ("complejo-03".equals(codigo)) {
             titulo = "Complejo 03 - Prestamos sobre o bajo el Promedio por Usuario";
             columnas = List.of("Usuario", "Prestamos / Prom.", "Diferencia");
             sql = """
