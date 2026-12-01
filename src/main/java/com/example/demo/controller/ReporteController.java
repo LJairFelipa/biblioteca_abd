@@ -47,15 +47,15 @@ public class ReporteController {
                            NVL(R.TITULO, 'SIN RECURSO')
                            || ' [' || UPPER(TRIM(NVL(R.ESTADO, 'SIN ESTADO'))) || ']' AS REC_EST,
                            CASE
-                               WHEN UPPER(TRIM(NVL(R.ESTADO, ''))) IN ('DISPONIBLE', 'LIBRE')
-                                   THEN 'INCONSISTENCIA: PRESTAMO ABIERTO CON RECURSO DISPONIBLE'
-                               ELSE 'OK: RECURSO NO DISPONIBLE POR PRESTAMO'
+                               WHEN UPPER(TRIM(NVL(R.ESTADO, ''))) IN ('DISPONIBLE', 'RESERVADO')
+                                   THEN 'INCONSISTENCIA: PRESTAMO ABIERTO CON RECURSO ' || UPPER(TRIM(R.ESTADO))
+                               ELSE 'OK: RECURSO EN ESTADO ' || UPPER(TRIM(NVL(R.ESTADO, 'SIN ESTADO')))
                            END AS OBSERVACION
                     FROM PRESTAMOS P
                     LEFT JOIN USUARIOS U ON P.ID_USUARIO = U.ID_USUARIO
                     LEFT JOIN RECURSOS R ON P.ID_RECURSO = R.ID_RECURSO
                     WHERE P.FECHA_DEVOLUCION_REAL IS NULL
-                       OR UPPER(TRIM(NVL(P.ESTADO, ''))) IN ('ACTIVO', 'PENDIENTE', 'VENCIDO', 'EN CURSO')
+                       OR UPPER(TRIM(NVL(P.ESTADO, ''))) IN ('ACTIVO', 'CON_RETRASO')
                     ORDER BY P.ID_PRESTAMO DESC
                     """;
 
@@ -96,14 +96,14 @@ public class ReporteController {
                                     AND P.FECHA_DEVOLUCION_REAL < P.FECHA_PRESTAMO
                                    THEN 'DEVOLUCION REAL ANTERIOR AL PRESTAMO'
                                WHEN P.FECHA_DEVOLUCION_REAL IS NOT NULL
-                                    AND UPPER(TRIM(NVL(P.ESTADO, ''))) IN ('ACTIVO', 'PENDIENTE', 'EN CURSO')
-                                   THEN 'TIENE FECHA REAL PERO ESTADO ABIERTO'
+                                    AND UPPER(TRIM(NVL(P.ESTADO, ''))) IN ('ACTIVO', 'CON_RETRASO')
+                                   THEN 'TIENE FECHA REAL PERO ESTADO NO DEVUELTO'
                                ELSE 'REVISAR FECHAS'
                            END AS INCONSISTENCIA
                     FROM PRESTAMOS P
                     WHERE (P.FECHA_PRESTAMO IS NOT NULL AND P.FECHA_DEVOLUCION_LIMITE IS NOT NULL AND P.FECHA_DEVOLUCION_LIMITE < P.FECHA_PRESTAMO)
                        OR (P.FECHA_PRESTAMO IS NOT NULL AND P.FECHA_DEVOLUCION_REAL IS NOT NULL AND P.FECHA_DEVOLUCION_REAL < P.FECHA_PRESTAMO)
-                       OR (P.FECHA_DEVOLUCION_REAL IS NOT NULL AND UPPER(TRIM(NVL(P.ESTADO, ''))) IN ('ACTIVO', 'PENDIENTE', 'EN CURSO'))
+                       OR (P.FECHA_DEVOLUCION_REAL IS NOT NULL AND UPPER(TRIM(NVL(P.ESTADO, ''))) IN ('ACTIVO', 'CON_RETRASO'))
                     ORDER BY P.ID_PRESTAMO DESC
                     """;
 
@@ -556,8 +556,11 @@ public class ReporteController {
                                COUNT(P.ID_PRESTAMO) AS TOTAL_PRESTAMOS,
                                SUM(
                                    CASE
-                                       WHEN P.FECHA_DEVOLUCION_LIMITE IS NOT NULL
-                                            AND NVL(P.FECHA_DEVOLUCION_REAL, SYSDATE) > P.FECHA_DEVOLUCION_LIMITE
+                                       WHEN UPPER(TRIM(NVL(P.ESTADO, ''))) = 'CON_RETRASO'
+                                            OR (
+                                                P.FECHA_DEVOLUCION_LIMITE IS NOT NULL
+                                                AND NVL(P.FECHA_DEVOLUCION_REAL, SYSDATE) > P.FECHA_DEVOLUCION_LIMITE
+                                            )
                                            THEN 1
                                        ELSE 0
                                    END
@@ -605,10 +608,10 @@ public class ReporteController {
             sql = """
                     SELECT 'Total Recursos Catalogados' AS INDICADOR,
                            TO_CHAR((SELECT COUNT(*) FROM RECURSOS)) AS VALOR,
-                           'Activos/Disponibles: ' || (
+                           'Disponibles: ' || (
                                SELECT COUNT(*)
                                FROM RECURSOS
-                               WHERE UPPER(TRIM(NVL(ESTADO, ''))) IN ('DISPONIBLE', 'ACTIVO')
+                               WHERE UPPER(TRIM(NVL(ESTADO, ''))) = 'DISPONIBLE'
                            ) AS DETALLE
                     FROM DUAL
                     UNION ALL
@@ -621,11 +624,14 @@ public class ReporteController {
                     UNION ALL
                     SELECT 'Total Prestamos Registrados',
                            TO_CHAR((SELECT COUNT(*) FROM PRESTAMOS)),
-                           'Vencidos/Tarde: ' || (
+                           'Vencidos/Retraso: ' || (
                                SELECT COUNT(*)
                                FROM PRESTAMOS
-                               WHERE FECHA_DEVOLUCION_LIMITE IS NOT NULL
-                                 AND NVL(FECHA_DEVOLUCION_REAL, SYSDATE) > FECHA_DEVOLUCION_LIMITE
+                               WHERE UPPER(TRIM(NVL(ESTADO, ''))) = 'CON_RETRASO'
+                                  OR (
+                                      FECHA_DEVOLUCION_LIMITE IS NOT NULL
+                                      AND NVL(FECHA_DEVOLUCION_REAL, SYSDATE) > FECHA_DEVOLUCION_LIMITE
+                                  )
                            )
                     FROM DUAL
                     UNION ALL
@@ -1055,17 +1061,22 @@ public class ReporteController {
                                    THEN 'VENCIDO SIN DEVOLVER'
                                WHEN P.FECHA_DEVOLUCION_REAL > P.FECHA_DEVOLUCION_LIMITE
                                    THEN 'DEVUELTO TARDE'
+                               WHEN UPPER(TRIM(NVL(P.ESTADO, ''))) = 'CON_RETRASO'
+                                   THEN 'CON_RETRASO'
                                ELSE UPPER(TRIM(NVL(P.ESTADO, 'SIN ESTADO')))
                            END AS ESTADO
                     FROM PRESTAMOS P
                     INNER JOIN USUARIOS U ON P.ID_USUARIO = U.ID_USUARIO
                     INNER JOIN RECURSOS R ON P.ID_RECURSO = R.ID_RECURSO
-                    WHERE P.FECHA_DEVOLUCION_LIMITE IS NOT NULL
-                      AND (
-                          (P.FECHA_DEVOLUCION_REAL IS NULL AND P.FECHA_DEVOLUCION_LIMITE < SYSDATE)
-                          OR (P.FECHA_DEVOLUCION_REAL > P.FECHA_DEVOLUCION_LIMITE)
-                      )
-                    ORDER BY P.FECHA_DEVOLUCION_LIMITE ASC
+                    WHERE UPPER(TRIM(NVL(P.ESTADO, ''))) = 'CON_RETRASO'
+                       OR (
+                           P.FECHA_DEVOLUCION_LIMITE IS NOT NULL
+                           AND (
+                               (P.FECHA_DEVOLUCION_REAL IS NULL AND P.FECHA_DEVOLUCION_LIMITE < SYSDATE)
+                               OR (P.FECHA_DEVOLUCION_REAL > P.FECHA_DEVOLUCION_LIMITE)
+                           )
+                       )
+                    ORDER BY P.FECHA_DEVOLUCION_LIMITE ASC NULLS LAST
                     """;
 
             var rows = jdbcTemplate.queryForList(sql);
