@@ -38,7 +38,68 @@ public class ReporteController {
         String col1Alias;
         String col2Alias;
 
-       if ("basico-05".equals(codigo)) {
+      if ("basico-10".equals(codigo)) {
+            titulo = "Basico 10 - Prestamos por Dia de la Semana";
+            columnas = List.of("Dia de la Semana", "Total Prestamos");
+            col1Alias = "DIA_SEMANA";
+            col2Alias = "TOTAL";
+            sql = """
+                    SELECT NVL(UPPER(TRIM(TO_CHAR(FECHA_PRESTAMO, 'FMDay', 'NLS_DATE_LANGUAGE=SPANISH'))), 'SIN FECHA') AS DIA_SEMANA,
+                           COUNT(*) AS TOTAL
+                    FROM PRESTAMOS
+                    GROUP BY NVL(UPPER(TRIM(TO_CHAR(FECHA_PRESTAMO, 'FMDay', 'NLS_DATE_LANGUAGE=SPANISH'))), 'SIN FECHA')
+                    ORDER BY TOTAL DESC
+                    """;
+        } else if ("basico-09".equals(codigo)) {
+            titulo = "Basico 09 - Promedio de Dias por Estado de Prestamo";
+            columnas = List.of("Estado Prestamo", "Promedio Dias");
+            col1Alias = "ESTADO";
+            col2Alias = "PROM_DIAS";
+            sql = """
+                    SELECT UPPER(TRIM(NVL(ESTADO, 'SIN ESTADO'))) AS ESTADO,
+                           ROUND(AVG(NVL(FECHA_DEVOLUCION_REAL, SYSDATE) - FECHA_PRESTAMO), 2) AS PROM_DIAS
+                    FROM PRESTAMOS
+                    WHERE FECHA_PRESTAMO IS NOT NULL
+                    GROUP BY UPPER(TRIM(NVL(ESTADO, 'SIN ESTADO')))
+                    ORDER BY PROM_DIAS DESC
+                    """;
+        } else if ("basico-08".equals(codigo)) {
+            titulo = "Basico 08 - Reservas Registradas por Mes";
+            columnas = List.of("Periodo (YYYY-MM)", "Total Reservas");
+            col1Alias = "PERIODO";
+            col2Alias = "TOTAL";
+            sql = """
+                    SELECT NVL(TO_CHAR(FECHA_RESERVA, 'YYYY-MM'), 'SIN FECHA') AS PERIODO,
+                           COUNT(*) AS TOTAL
+                    FROM RESERVAS
+                    GROUP BY NVL(TO_CHAR(FECHA_RESERVA, 'YYYY-MM'), 'SIN FECHA')
+                    ORDER BY PERIODO DESC
+                    """;
+        } else if ("basico-07".equals(codigo)) {
+            titulo = "Basico 07 - Cantidad de Recursos por Autor o Categoria";
+            columnas = List.of("Autor / Categoria", "Total Recursos");
+            col1Alias = "AUTOR_CATEGORIA";
+            col2Alias = "TOTAL";
+            sql = """
+                    SELECT UPPER(TRIM(NVL(AUTOR_CATEGORIA, 'SIN AUTOR/CATEGORIA'))) AS AUTOR_CATEGORIA,
+                           COUNT(*) AS TOTAL
+                    FROM RECURSOS
+                    GROUP BY UPPER(TRIM(NVL(AUTOR_CATEGORIA, 'SIN AUTOR/CATEGORIA')))
+                    ORDER BY TOTAL DESC
+                    """;
+        } else if ("basico-06".equals(codigo)) {
+            titulo = "Basico 06 - Cantidad de Usuarios por Rol";
+            columnas = List.of("Rol", "Total Usuarios");
+            col1Alias = "ROL";
+            col2Alias = "TOTAL";
+            sql = """
+                    SELECT UPPER(TRIM(NVL(ROL, 'SIN ROL'))) AS ROL,
+                           COUNT(*) AS TOTAL
+                    FROM USUARIOS
+                    GROUP BY UPPER(TRIM(NVL(ROL, 'SIN ROL')))
+                    ORDER BY TOTAL DESC
+                    """;
+        } else if ("basico-05".equals(codigo)) {
             titulo = "Basico 05 - Cantidad de Reservas por Estado";
             columnas = List.of("Estado Reserva", "Total Reservas");
             col1Alias = "ESTADO";
