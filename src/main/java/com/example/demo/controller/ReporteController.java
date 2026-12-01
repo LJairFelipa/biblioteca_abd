@@ -38,7 +38,19 @@ public class ReporteController {
         String col1Alias;
         String col2Alias;
 
-       if ("basico-04".equals(codigo)) {
+       if ("basico-05".equals(codigo)) {
+            titulo = "Basico 05 - Cantidad de Reservas por Estado";
+            columnas = List.of("Estado Reserva", "Total Reservas");
+            col1Alias = "ESTADO";
+            col2Alias = "TOTAL";
+            sql = """
+                    SELECT UPPER(TRIM(NVL(ESTADO, 'SIN ESTADO'))) AS ESTADO,
+                           COUNT(*) AS TOTAL
+                    FROM RESERVAS
+                    GROUP BY UPPER(TRIM(NVL(ESTADO, 'SIN ESTADO')))
+                    ORDER BY TOTAL DESC
+                    """;
+        } else if ("basico-04".equals(codigo)) {
             titulo = "Basico 04 - Cantidad de Prestamos por Estado";
             columnas = List.of("Estado Prestamo", "Total Prestamos");
             col1Alias = "ESTADO";
@@ -50,19 +62,6 @@ public class ReporteController {
                     GROUP BY UPPER(TRIM(NVL(ESTADO, 'SIN ESTADO')))
                     ORDER BY TOTAL DESC
                     """;
-        }else if ("basico-02".equals(codigo)) {
-            titulo = "Basico 02 - Cantidad de Recursos por Tipo";
-            columnas = List.of("Tipo", "Total Recursos");
-            col1Alias = "TIPO";
-            col2Alias = "TOTAL";
-            sql = """
-                    SELECT UPPER(TRIM(NVL(TIPO, 'SIN TIPO'))) AS TIPO,
-                           COUNT(*) AS TOTAL
-                    FROM RECURSOS
-                    GROUP BY UPPER(TRIM(NVL(TIPO, 'SIN TIPO')))
-                    ORDER BY TOTAL DESC
-                    """;
-        
         } else if ("basico-03".equals(codigo)) {
             titulo = "Basico 03 - Prestamos Registrados por Mes";
             columnas = List.of("Periodo (YYYY-MM)", "Total Prestamos");
@@ -75,7 +74,19 @@ public class ReporteController {
                     GROUP BY NVL(TO_CHAR(FECHA_PRESTAMO, 'YYYY-MM'), 'SIN FECHA')
                     ORDER BY PERIODO DESC
                     """;
-        }else {
+        } else if ("basico-02".equals(codigo)) {
+            titulo = "Basico 02 - Cantidad de Recursos por Tipo";
+            columnas = List.of("Tipo", "Total Recursos");
+            col1Alias = "TIPO";
+            col2Alias = "TOTAL";
+            sql = """
+                    SELECT UPPER(TRIM(NVL(TIPO, 'SIN TIPO'))) AS TIPO,
+                           COUNT(*) AS TOTAL
+                    FROM RECURSOS
+                    GROUP BY UPPER(TRIM(NVL(TIPO, 'SIN TIPO')))
+                    ORDER BY TOTAL DESC
+                    """;
+        } else {
             codigo = "basico-01";
             titulo = "Basico 01 - Cantidad de Recursos por Estado";
             columnas = List.of("Estado", "Total Recursos");
